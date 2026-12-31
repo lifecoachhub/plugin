@@ -17,31 +17,12 @@ $connection_status = get_option('lifecoachhub_connection_status');
 $connected_at = get_option('lifecoachhub_connected_at');
 $is_connected = $api_key && 'success' === $connection_status;
 
-// Build app URL with API key and source parameter if available
-$app_url = LIFECOACHHUB_APP_URL;
-$base_app_url = $app_url;
-
-if ($api_key) {
-	$app_url = $app_url . '/launchpad';
-	$app_url = add_query_arg(array(
-		'api_key' => $api_key,
-		'source' => 'external_connection',
-		'embedded' => '1'  // Let the app know it's embedded
-	), $app_url);
-} else {
-	$app_url = $app_url . '/login';
-
-	// For connection, add redirect URL and external connection flag
-	$redirect_url = home_url('/');
-	if (isset($_SERVER['REQUEST_URI'])) {
-		$request_uri = sanitize_text_field(wp_unslash($_SERVER['REQUEST_URI']));
-		$redirect_url = home_url($request_uri);
-	}
-	$app_url = add_query_arg(array(
-		'redirect_url' => urlencode($redirect_url),
-		'external_connection' => '1'
-	), $app_url);
-}
+// Build the embedded app URL
+$app_url = add_query_arg(array(
+	'api_key' => $api_key,
+	'source' => 'external_connection',
+	'embedded' => '1'  // Let the app know it's embedded
+), LIFECOACHHUB_APP_URL . '/launchpad');
 
 // If connected successfully, show only iframe
 if ($is_connected): ?>
@@ -86,7 +67,7 @@ if ($is_connected): ?>
 					<h1><?php esc_html_e('Welcome to Life Coach Hub!', 'lifecoachhub'); ?></h1>
 					<p class="hero-subtitle"><?php esc_html_e('Transform your coaching practice with our comprehensive platform designed specifically for life coaches.', 'lifecoachhub'); ?></p>
 					<div class="hero-buttons">
-						<a href="<?php echo esc_url($app_url); ?>" class="button button-primary button-hero">
+						<a href="<?php echo esc_url($this->get_connect_url()); ?>" class="button button-primary button-hero">
 							<?php esc_html_e('Get Started Now', 'lifecoachhub'); ?>
 							<span class="dashicons dashicons-arrow-right-alt"></span>
 						</a>
@@ -230,7 +211,7 @@ if ($is_connected): ?>
 				<h2><?php esc_html_e('Ready to Transform Your Coaching Practice?', 'lifecoachhub'); ?></h2>
 				<p><?php esc_html_e('Connect your WordPress site to Life Coach Hub and start building your professional coaching business today.', 'lifecoachhub'); ?></p>
 				<div class="cta-buttons">
-					<a href="<?php echo esc_url($app_url); ?>" class="button button-primary button-hero">
+					<a href="<?php echo esc_url($this->get_connect_url()); ?>" class="button button-primary button-hero">
 						<?php esc_html_e('Get Started Now', 'lifecoachhub'); ?>
 						<span class="dashicons dashicons-arrow-right-alt"></span>
 					</a>

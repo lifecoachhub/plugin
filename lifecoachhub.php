@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Life Coach Hub
  * Description:       Coaching and mentoring platform for coaches and clients.
- * Version:           0.2.0
+ * Version:           0.2.1
  * Requires at least: 6.7
  * Requires PHP:      7.4.0
  * Author:            Life Coach Hub
@@ -18,7 +18,7 @@
 defined( 'ABSPATH' ) || exit;
 
 // Define plugin constants
-define( 'LIFECOACHHUB_VERSION', '0.2.0' );
+define( 'LIFECOACHHUB_VERSION', '0.2.1' );
 define( 'LIFECOACHHUB_PLUGIN_FILE', __FILE__ );
 define( 'LIFECOACHHUB_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'LIFECOACHHUB_PLUGIN_URL', plugin_dir_url( __FILE__ ) );

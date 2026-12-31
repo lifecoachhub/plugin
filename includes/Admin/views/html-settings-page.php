@@ -16,20 +16,6 @@ $api_key = get_option( 'lifecoachhub_api_key', '' );
 $connection_status = get_option( 'lifecoachhub_connection_status', '' );
 $connected_at = get_option( 'lifecoachhub_connected_at', '' );
 $is_connected = ! empty( $api_key ) && ! empty( $connection_status );
-
-// Build app URL with source parameter
-$app_url = LIFECOACHHUB_APP_URL;
-
-if ( ! $is_connected ) {
-    $app_url = $app_url . '/login';
-
-    // For connection, add redirect URL and external connection flag
-    $redirect_url = admin_url( 'admin.php?page=lifecoachhub' );
-    $app_url = add_query_arg( array(
-        'redirect_url' => urlencode( $redirect_url ),
-        'external_connection' => '1'
-    ), $app_url );
-}
 ?>
 
 <div class="wrap lifecoachhub-admin-wrap">
@@ -83,7 +69,7 @@ if ( ! $is_connected ) {
                                     <?php esc_html_e( 'Please click the Connect button below to connect with Life Coach Hub. In a new window, it will open Life Coach Hub portal to connect. Once connected, you will be able to manage your coaching business directly from your WordPress dashboard.', 'lifecoachhub' ); ?>
                                 </p>
                                 <p>
-                                    <a href="<?php echo esc_url( $app_url ); ?>" class="button button-primary button-hero btn-connect">
+                                    <a href="<?php echo esc_url( $this->get_connect_url() ); ?>" class="button button-primary button-hero btn-connect">
                                         <?php esc_html_e( 'Connect', 'lifecoachhub' ); ?>
                                         <span class="dashicons dashicons-admin-plugins"></span>
                                     </a>

@@ -18,6 +18,11 @@ class LifeCoachHub_Admin
 {
 
 	/**
+	 * How long a started connection stays valid.
+	 */
+	const CONNECT_STATE_TTL = HOUR_IN_SECONDS;
+
+	/**
 	 * App URL.
 	 *
 	 * @var string
@@ -52,6 +57,9 @@ class LifeCoachHub_Admin
 		// Handle API key callback and disconnect - moved to admin_init for early processing.
 		add_action('admin_init', array($this, 'handle_api_callback'));
 		add_action('admin_init', array($this, 'handle_disconnect'));
+
+		// Start a connection when the admin clicks Connect.
+		add_action('admin_post_lifecoachhub_connect', array($this, 'handle_connect'));
 
 		// Add admin notices.
 		add_action('admin_notices', array($this, 'admin_notices'));
@@ -88,6 +96,79 @@ class LifeCoachHub_Admin
 	}
 
 	/**
+	 * Get the URL that starts a connection from this site.
+	 *
+	 * @return string
+	 */
+	public function get_connect_url()
+	{
+		return add_query_arg(
+			array(
+				'action'   => 'lifecoachhub_connect',
+				'_wpnonce' => wp_create_nonce('lifecoachhub_connect'),
+			),
+			admin_url('admin-post.php')
+		);
+	}
+
+	/**
+	 * Start a connection: remember a one-time state for this user, then go to the app.
+	 */
+	public function handle_connect()
+	{
+		// check permission.
+		if (!current_user_can('manage_options')) {
+			wp_die(esc_html__('You do not have permission to connect this site.', 'lifecoachhub'), 403);
+		}
+
+		check_admin_referer('lifecoachhub_connect');
+
+		$state = wp_generate_password(40, false);
+		set_transient($this->get_connect_state_key(), $state, self::CONNECT_STATE_TTL);
+
+		$redirect_url = add_query_arg('lifecoachhub_state', $state, admin_url('admin.php?page=lifecoachhub'));
+
+		add_filter('allowed_redirect_hosts', array($this, 'allow_app_redirect_host'));
+		wp_safe_redirect(
+			add_query_arg(
+				array(
+					'redirect_url'        => rawurlencode($redirect_url),
+					'external_connection' => '1',
+				),
+				LIFECOACHHUB_APP_URL . '/login'
+			)
+		);
+		exit;
+	}
+
+	/**
+	 * Get the transient key holding the current user's connection state.
+	 *
+	 * @return string
+	 */
+	private function get_connect_state_key()
+	{
+		return 'lifecoachhub_connect_state_' . get_current_user_id();
+	}
+
+	/**
+	 * Check a returned state against the current user's one, and use it up when it matches.
+	 *
+	 * @param string $state State from the callback URL.
+	 * @return bool
+	 */
+	private function consume_connect_state($state)
+	{
+		$expected = get_transient($this->get_connect_state_key());
+
+		if (!is_string($expected) || '' === $expected || !hash_equals($expected, $state)) {
+			return false;
+		}
+
+		return delete_transient($this->get_connect_state_key());
+	}
+
+	/**
 	 * Handle API key callback from external app.
 	 */
 	public function handle_api_callback()
@@ -97,40 +178,37 @@ class LifeCoachHub_Admin
 			return;
 		}
 
+		// The state is this callback's nonce, it is checked before anything is saved.
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended
+
 		// Only handle on our admin page.
-		if (!isset($_GET['page']) || 'lifecoachhub' !== $_GET['page']) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if (!isset($_GET['page']) || 'lifecoachhub' !== $_GET['page']) {
 			return;
 		}
 
-		// Check if we have API key and connection status from external app.
-		if (isset($_GET['lifecoach_api_key']) && isset($_GET['connection_status'])) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			$api_key = sanitize_text_field(wp_unslash($_GET['lifecoach_api_key'])); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			$connection_status = sanitize_text_field(wp_unslash($_GET['connection_status'])); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if (!isset($_GET['lifecoach_api_key'], $_GET['connection_status'])) {
+			return;
+		}
 
-			// Additional validation: ensure API key format is expected.
-			if (empty($api_key) || strlen($api_key) < 10) {
-				return;
-			}
+		$api_key = sanitize_text_field(wp_unslash($_GET['lifecoach_api_key']));
+		$connection_status = sanitize_text_field(wp_unslash($_GET['connection_status']));
+		$state = isset($_GET['lifecoachhub_state']) ? sanitize_text_field(wp_unslash($_GET['lifecoachhub_state'])) : '';
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 
-			// Validate connection status is expected value.
-			if (!in_array($connection_status, array('success', 'failed', 'pending'), true)) {
-				return;
-			}
-
-			// Store API key and connection status.
-			update_option('lifecoachhub_api_key', $api_key);
-			update_option('lifecoachhub_connection_status', $connection_status);
-			update_option('lifecoachhub_connected_at', current_time('mysql'));
-
-			// Redirect to clean URL.
-			$redirect_url = admin_url('admin.php?page=lifecoachhub');
-			if ('success' === $connection_status) {
-				$redirect_url = add_query_arg('connected', '1', $redirect_url);
-			}
-
-			wp_safe_redirect($redirect_url);
+		// Only a connection this admin started, and that succeeded, may change the saved key.
+		if (!$this->consume_connect_state($state) || 'success' !== $connection_status || strlen($api_key) < 10) {
+			wp_safe_redirect(admin_url('admin.php?page=lifecoachhub-settings&connection_error=1'));
 			exit;
 		}
+
+		// Store API key and connection status.
+		update_option('lifecoachhub_api_key', $api_key);
+		update_option('lifecoachhub_connection_status', $connection_status);
+		update_option('lifecoachhub_connected_at', current_time('mysql'));
+
+		// Redirect to clean URL.
+		wp_safe_redirect(admin_url('admin.php?page=lifecoachhub&connected=1'));
+		exit;
 	}
 
 	/**
@@ -359,6 +437,12 @@ class LifeCoachHub_Admin
 
 		// Handle form submission.
 		$this->handle_settings_form();
+
+		// Display only, so no nonce is needed.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if (isset($_GET['connection_error'])) {
+			add_settings_error('lifecoachhub_settings', 'connection_error', __('The connection was not completed, so nothing was changed. If you were connecting this site, please click Connect again.', 'lifecoachhub'), 'error');
+		}
 
 		// Load settings page template.
 		include_once LIFECOACHHUB_PLUGIN_DIR . 'includes/Admin/views/html-settings-page.php';

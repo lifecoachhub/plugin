@@ -3,7 +3,7 @@ Contributors: lifecoachhub
 Tags: coaching, business management, scheduling, client management, courses
 Requires at least: 6.7
 Tested up to: 7.1
-Stable tag: 0.2.0
+Stable tag: 0.2.1
 Requires PHP: 7.4.0
 License: GPL-2.0-or-later
 Author: Life Coach Hub
@@ -154,6 +154,9 @@ For help, visit https://lifecoachhub.com/support
 8. Client Folder Details
 
 == Changelog ==
+
+= 0.2.1 - Dec 31, 2026 =
+* Security: safer connection between your site and Life Coach Hub. Please update.
 
 = 0.2.0 - Nov 14, 2026 =
 * Tested with WordPress 7.1.
